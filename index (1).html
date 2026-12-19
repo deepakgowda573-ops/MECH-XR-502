@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#0b0f19">
+<title>MECH-XR 502 | 4-Stroke IC Engine Digital Twin</title>
+<style>
+:root{--bg:#0b0f19;--panel:rgba(13,19,33,.92);--line:rgba(56,189,248,.25);--cyan:#06b6d4;--amber:#f59e0b;--muted:#94a3b8}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:var(--bg);color:#e2e8f0;font:14px system-ui,Arial}
+button,input{font:inherit}button{cursor:pointer;color:inherit;border:1px solid #334155;background:#172033;border-radius:9px;padding:9px 11px}
+button:active{transform:scale(.98)}button.active{border-color:#22d3ee;background:#164e63;color:#a5f3fc}
+header{height:auto;min-height:64px;position:absolute;z-index:4;top:0;left:0;right:0;padding:10px;display:flex;align-items:center;justify-content:space-between;gap:8px;pointer-events:none}
+.brand,.telemetry,.tools{pointer-events:auto;background:var(--panel);border:1px solid var(--line);backdrop-filter:blur(10px);border-radius:13px;padding:9px 12px;box-shadow:0 8px 30px #0006}
+.brand strong{font-size:13px;letter-spacing:.3px}.brand small{display:block;color:var(--muted);font-size:10px;margin-top:3px}
+.telemetry{display:flex;gap:14px;font:11px ui-monospace,monospace}.telemetry b{display:block;color:#67e8f9;font-size:13px;margin-top:3px}
+#stage{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 45%,#172a42 0,#0b0f19 65%);touch-action:none}
+#engine{width:100%;height:100%;display:block}
+.panel{position:absolute;z-index:3;background:var(--panel);border:1px solid var(--line);border-radius:15px;padding:13px;backdrop-filter:blur(12px);box-shadow:0 8px 32px #0008;overflow:auto}
+#controls{left:12px;top:82px;width:260px;max-height:calc(100% - 96px)}
+#inspect{right:12px;top:82px;width:280px;max-height:calc(100% - 96px)}
+h3{font-size:11px;text-transform:uppercase;letter-spacing:1px;color:#67e8f9;margin:0 0 12px}
+.field{margin:12px 0}.field label{display:flex;justify-content:space-between;font-size:12px;color:#cbd5e1;margin-bottom:7px}.field output{color:#67e8f9;font-family:monospace}
+input[type=range]{width:100%;accent-color:#06b6d4}
+.row{display:flex;gap:7px}.row>*{flex:1}.mini{font-size:11px;color:var(--muted)}
+.sep{border-top:1px solid #334155;margin:12px 0}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+#parts{display:flex;flex-wrap:wrap;gap:6px}#parts button{font-size:10px;padding:6px 8px}
+#details{font-size:12px;line-height:1.5;color:#cbd5e1}#details strong{color:#fbbf24}
+.tabs{display:flex;gap:5px;margin-bottom:10px}.tabs button{flex:1;font-size:11px;padding:8px 4px}
+#quiz{display:none;font-size:12px;line-height:1.5}#quiz label{display:block;margin:7px 0;padding:7px;border:1px solid #334155;border-radius:8px}
+#quiz input{margin-right:6px}#toast{position:absolute;z-index:8;bottom:18px;left:50%;transform:translateX(-50%);background:#082f49;border:1px solid #22d3ee;border-radius:20px;padding:9px 15px;display:none;font-size:12px}
+#mobileMenu{display:none;position:absolute;z-index:5;bottom:12px;left:12px;right:12px;gap:8px}
+@media(max-width:800px){
+ header{align-items:flex-start}.brand{max-width:64%;}.brand strong{font-size:11px}.telemetry{gap:8px;padding:8px;font-size:9px}.telemetry b{font-size:11px}
+ #controls{top:auto;bottom:65px;left:10px;width:min(270px,calc(100% - 20px));max-height:43%;font-size:12px}
+ #inspect{display:none;top:75px;bottom:65px;left:10px;right:10px;width:auto;max-height:none}
+ #inspect.show{display:block}#mobileMenu{display:flex}#mobileMenu button{flex:1;font-size:11px}
+}
+@media(max-width:430px){.telemetry .hideSmall{display:none}.brand small{font-size:9px}}
+</style></head>
+<body>
+<div id="runtimeError" role="alert" style="display:none;position:fixed;z-index:99;left:12px;right:12px;bottom:12px;padding:12px;background:#7f1d1d;color:white;border:1px solid #fca5a5;border-radius:10px;font:13px system-ui">The engine page encountered a script error. Refresh the page or check the browser console.</div>
+<script>window.addEventListener('error',function(){var e=document.getElementById('runtimeError');if(e)e.style.display='block';});window.addEventListener('unhandledrejection',function(){var e=document.getElementById('runtimeError');if(e)e.style.display='block';});</script>
+<header>
+ <div class="brand"><strong>⚙ 4-STROKE IC ENGINE DIGITAL TWIN</strong><small>MECH-XR 502 · Interactive Mechanical Virtual Lab</small></div>
+ <div class="telemetry"><div>STROKE<b id="stroke">INTAKE</b></div><div>ANGLE<b id="angleTop">000°</b></div><div class="hideSmall">PRESSURE<b id="pressure">1.01 bar</b></div><div class="hideSmall">TEMP<b id="temp">315 K</b></div></div>
+</header>
+<div id="stage"><canvas id="engine"></canvas></div>
+<aside class="panel" id="controls">
+ <h3>Kinematic controls</h3>
+ <div class="field"><label>Engine speed <output id="rpmVal">600 RPM</output></label><input id="rpm" type="range" min="0" max="3000" step="50" value="600"></div>
+ <div class="field"><label>Cycle phase <output id="phaseVal">0°</output></label><input id="phase" type="range" min="0" max="720" value="0"></div>
+ <div class="field"><label>Exploded assembly <output id="explodeVal">0%</output></label><input id="explode" type="range" min="0" max="100" value="0"></div>
+ <div class="grid"><button id="play" class="active">Ⅱ Pause</button><button id="reset">Reset camera</button><button id="xray" class="active">X-Ray: ON</button><button id="wire">Wireframe: OFF</button></div>
+ <div class="sep"></div><h3>Inspect a stroke</h3>
+ <div class="grid"><button data-phase="90">Intake</button><button data-phase="270">Compression</button><button data-phase="450">Power</button><button data-phase="630">Exhaust</button></div>
+ <p class="mini">Drag the model to rotate · Use two fingers or mouse wheel to zoom.</p>
+</aside>
+<aside class="panel" id="inspect">
+ <div class="tabs"><button id="tabParts" class="active">Part inspector</button><button id="tabQuiz">Viva quiz</button></div>
+ <section id="partSection">
+  <h3>Selected component</h3><div id="partTitle" style="font-weight:700;color:white">Piston & rings</div>
+  <div id="details"></div><div class="sep"></div><h3>Component tree</h3><div id="parts"></div>
+ </section>
+ <section id="quiz">
+  <h3>5th semester lab assessment</h3><div id="questions"></div><button id="submitQuiz" style="width:100%;margin-top:8px">Check answers</button><p id="score"></p>
+ </section>
+</aside>
+<div id="mobileMenu"><button id="mobileInspect">Parts / Viva</button><button id="mobileControls">Controls</button></div>
+<div id="toast"></div>
+<script>
+(()=>{
+const $=id=>document.getElementById(id), canvas=$('engine'),ctx=canvas.getContext('2d');
+const parts={
+ block:{name:'Cylinder block & liner',material:'Pearlitic grey cast iron (FG 260) / Al-Si alloy',fn:'Supports the cylinder bore and houses the piston. Cooling jackets remove heat from the cylinder walls.',tol:'Bore cylindricity: ~0.010 mm',thermal:'110–140 °C wall',failure:'Bore scoring, liner cavitation and deck warping.'},
+ piston:{name:'Piston & compression rings',material:'Hypereutectic aluminium-silicon alloy',fn:'Receives combustion pressure and transmits force through the gudgeon pin to the connecting rod. Rings seal the chamber.',tol:'Skirt clearance: 0.025–0.045 mm',thermal:'Up to ~350 °C at crown',failure:'Skirt scuffing, ring-land fracture and thermal seizure.'},
+ conrod:{name:'Connecting rod',material:'Forged medium-carbon / alloy steel',fn:'Connects piston to crankshaft and transmits alternating compressive and tensile loads.',tol:'Big-end bearing oil clearance: application-specific',thermal:'Oil-cooled operating environment',failure:'Fatigue cracking, bearing seizure and buckling.'},
+ crank:{name:'Crankshaft & counterweights',material:'Forged alloy steel or nodular cast iron',fn:'Converts reciprocating piston motion into rotary output torque.',tol:'Journal run-out: application-specific',thermal:'Typically oil-cooled',failure:'Journal wear, fatigue fracture and torsional vibration.'},
+ valveIn:{name:'Inlet valve',material:'Heat-resistant alloy steel',fn:'Opens during intake to admit the fresh air-fuel charge (or air in a diesel engine).',tol:'Valve-seat concentricity: precision-machined',thermal:'Lower thermal load than exhaust valve',failure:'Seat leakage, stem wear and valve burning.'},
+ valveEx:{name:'Exhaust valve',material:'High-temperature nickel alloy steel',fn:'Opens during exhaust to discharge burnt gases from the cylinder.',tol:'Valve guide clearance: application-specific',thermal:'High; exposed to hot exhaust gas',failure:'Valve tuliping, burning and seat erosion.'},
+ spark:{name:'Spark plug',material:'Nickel alloy electrodes with ceramic insulator',fn:'In a spark-ignition engine, creates a timed spark near the end of compression to ignite the mixture.',tol:'Specified electrode gap varies by engine',thermal:'Self-cleaning operating range is design-specific',failure:'Electrode erosion, fouling and insulator cracking.'}
+};
+let selected='piston',phase=0,rpm=600,explode=0,playing=true,xray=true,wire=false,rot=0,zoom=1,last=0;
+function toast(s){$('toast').textContent=s;$('toast').style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>$('toast').style.display='none',1900)}
+function selectPart(k){selected=k;$('partTitle').textContent=parts[k].name;$('details').innerHTML=`<p><strong>Material</strong><br>${parts[k].material}</p><p><strong>Function</strong><br>${parts[k].fn}</p><p><strong>Design note</strong><br>${parts[k].tol}</p><p><strong>Thermal condition</strong><br>${parts[k].thermal}</p><p style="color:#fda4af"><strong>Failure modes</strong><br>${parts[k].failure}</p>`;[...$('parts').children].forEach(b=>b.classList.toggle('active',b.dataset.part===k))}
+Object.keys(parts).forEach(k=>{let b=document.createElement('button');b.textContent=parts[k].name.split(' ')[0];b.dataset.part=k;b.onclick=()=>selectPart(k);$('parts').appendChild(b)});selectPart(selected);
+const quiz=[
+{q:'How many crankshaft revolutions complete one four-stroke cycle?',a:['One revolution','Two revolutions','Four revolutions'],c:1},
+{q:'During which stroke does the spark plug normally ignite the mixture in an SI engine?',a:['Intake','Near the end of compression','Exhaust'],c:1},
+{q:'What is the main function of the crankshaft?',a:['Convert reciprocating motion to rotary motion','Cool the cylinder','Open the valves directly'],c:0}
+];
+quiz.forEach((q,i)=>{let d=document.createElement('div');d.innerHTML=`<b>${i+1}. ${q.q}</b>`+q.a.map((a,j)=>`<label><input type="radio" name="q${i}" value="${j}">${a}</label>`).join('');$('questions').appendChild(d)});
+$('submitQuiz').onclick=()=>{let score=quiz.reduce((n,q,i)=>n+(document.querySelector(`input[name=q${i}]:checked`)?.value==q.c?1:0),0);$('score').textContent=`Your score: ${score}/3`;toast(`Viva score: ${score}/3`)};
+$('tabParts').onclick=()=>{ $('partSection').style.display='block';$('quiz').style.display='none';$('tabParts').classList.add('active');$('tabQuiz').classList.remove('active')};
+$('tabQuiz').onclick=()=>{ $('partSection').style.display='none';$('quiz').style.display='block';$('tabQuiz').classList.add('active');$('tabParts').classList.remove('active')};
+$('rpm').oninput=e=>{rpm=+e.target.value;$('rpmVal').textContent=rpm+' RPM'};
+$('phase').oninput=e=>{phase=+e.target.value;playing=false;syncPlay();updateTelemetry()};
+$('explode').oninput=e=>{explode=+e.target.value;$('explodeVal').textContent=explode+'%'};
+function syncPlay(){$('play').textContent=playing?'Ⅱ Pause':'▶ Play';$('play').classList.toggle('active',playing)}
+$('play').onclick=()=>{playing=!playing;syncPlay()};
+$('reset').onclick=()=>{rot=0;zoom=1;toast('View reset')};
+$('xray').onclick=()=>{xray=!xray;$('xray').textContent='X-Ray: '+(xray?'ON':'OFF');$('xray').classList.toggle('active',xray)};
+$('wire').onclick=()=>{wire=!wire;$('wire').textContent='Wireframe: '+(wire?'ON':'OFF');$('wire').classList.toggle('active',wire)};
+document.querySelectorAll('[data-phase]').forEach(b=>b.onclick=()=>{phase=+b.dataset.phase;$('phase').value=phase;playing=false;syncPlay();updateTelemetry()});
+$('mobileInspect').onclick=()=>{$('inspect').classList.toggle('show')};
+$('mobileControls').onclick=()=>{$('controls').scrollIntoView({behavior:'smooth',block:'nearest'})};
+function strokeInfo(){let p=phase%720;if(p<180)return ['INTAKE',1.01,315];if(p<360)return ['COMPRESSION',1.01+((p-180)/180)*8,315+((p-180)/180)*170];if(p<540)return ['POWER',35-((p-360)/180)*32,850-((p-360)/180)*500];return ['EXHAUST',1.2,650-((p-540)/180)*335]}
+function updateTelemetry(){let [s,p,t]=strokeInfo();$('stroke').textContent=s;$('angleTop').textContent=String(Math.round(phase%720)).padStart(3,'0')+'°';$('pressure').textContent=p.toFixed(2)+' bar';$('temp').textContent=Math.round(t)+' K';$('phaseVal').textContent=Math.round(phase%720)+'°'}
+function resize(){let d=devicePixelRatio||1;canvas.width=innerWidth*d;canvas.height=innerHeight*d;ctx.setTransform(d,0,0,d,0,0)}addEventListener('resize',resize);resize();
+let dragging=false,px=0;canvas.addEventListener('pointerdown',e=>{dragging=true;px=e.clientX;canvas.setPointerCapture(e.pointerId)});canvas.addEventListener('pointermove',e=>{if(dragging){rot+=(e.clientX-px)*.008;px=e.clientX}});canvas.addEventListener('pointerup',()=>dragging=false);canvas.addEventListener('wheel',e=>{zoom=Math.max(.65,Math.min(1.6,zoom-e.deltaY*.001));e.preventDefault()},{passive:false});
+function line(x1,y1,x2,y2,c,w=3){ctx.strokeStyle=c;ctx.lineWidth=w;ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke()}
+function box(x,y,w,h,c,stroke='#8da5bd'){ctx.fillStyle=c;ctx.strokeStyle=wire?'#67e8f9':stroke;ctx.lineWidth=wire?1.5:2;ctx.fillRect(x,y,w,h);ctx.strokeRect(x,y,w,h)}
+function draw(t){let w=innerWidth,h=innerHeight;ctx.clearRect(0,0,w,h);ctx.save();ctx.translate(w/2,h*.52);ctx.scale(zoom,zoom);ctx.rotate(rot*.12);
+let scale=Math.min(w/620,h/540,1.15),offset=explode/100;ctx.scale(scale,scale);
+let p=phase*Math.PI/360, pistonY=-105+Math.cos(p)*55;
+let alpha=xray?.42:1;
+ // soft ground and cylinder block
+ctx.fillStyle='#0e1b2b';ctx.beginPath();ctx.ellipse(0,205,185,28,0,0,Math.PI*2);ctx.fill();
+box(-105,-190,210,230,`rgba(71,101,128,${alpha})`);
+ // cylinder liner
+ctx.fillStyle='#263b50';ctx.fillRect(-66,-182,132,205);ctx.strokeStyle='#9bb7d1';ctx.lineWidth=3;ctx.strokeRect(-66,-182,132,205);
+ // head and valves
+box(-120,-220,240,38,'#53677b');line(-55,-214,-55,-182,'#38bdf8',7);line(55,-214,55,-182,'#fb923c',7);
+ctx.fillStyle='#fbbf24';ctx.beginPath();ctx.arc(0,-201,7,0,Math.PI*2);ctx.fill();
+ // piston assembly
+let py=pistonY-offset*35;box(-58,py,116,42,'#a9b8c7','#e2e8f0');[-8,0,8].forEach(d=>line(-57,py+d,-58+114,py+d,'#475569',2));
+ // connecting rod and crank
+let crankX=Math.sin(p)*62, crankY=118+Math.cos(p)*16;
+line(0,py+42,crankX,crankY,'#cbd5e1',14);line(0,py+42,crankX,crankY,'#475569',2);
+ctx.fillStyle='#64748b';ctx.beginPath();ctx.arc(crankX,crankY,17,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#cbd5e1';ctx.stroke();
+ctx.fillStyle='#f59e0b';ctx.beginPath();ctx.arc(0,py+20,8,0,Math.PI*2);ctx.fill();
+ // crankshaft line
+line(-130,crankY+10,130,crankY+10,'#94a3b8',9);
+ // flow arrows / combustion
+let st=strokeInfo()[0];ctx.font='bold 13px monospace';ctx.textAlign='center';ctx.fillStyle=st==='POWER'?'#fb7185':'#67e8f9';ctx.fillText(st,0,-255);
+if(st==='INTAKE'||st==='EXHAUST'){let dir=st==='INTAKE'?1:-1;for(let i=0;i<3;i++){let yy=-205+i*13;line(-145,yy,-85,yy+dir*3,st==='INTAKE'?'#38bdf8':'#fb923c',3);ctx.beginPath();ctx.moveTo(-85,yy+dir*3);ctx.lineTo(-94,yy-4+dir*3);ctx.lineTo(-94,yy+5+dir*3);ctx.fillStyle=st==='INTAKE'?'#38bdf8':'#fb923c';ctx.fill()}} 
+if(st==='POWER'){ctx.fillStyle='rgba(251,113,133,.25)';ctx.beginPath();ctx.arc(0,-170,55,0,Math.PI*2);ctx.fill()}
+ // selected part callout
+ctx.fillStyle='#e2e8f0';ctx.font='12px system-ui';ctx.textAlign='left';ctx.fillText('4-STROKE ENGINE · SCHEMATIC DIGITAL TWIN',-205,285);
+ctx.restore();
+}
+function loop(ts){if(!last)last=ts;let dt=Math.min(.05,(ts-last)/1000);last=ts;if(playing&&rpm>0){phase=(phase+rpm/60*360*dt)%720;$('phase').value=Math.round(phase)}updateTelemetry();draw(ts);requestAnimationFrame(loop)}requestAnimationFrame(loop);
+})();
+</script></body></html>
